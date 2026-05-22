@@ -16,11 +16,11 @@
       },
       "index-directory": {
         "name": "Index Directory",
-        "hint": "Folder where icon-index.json is stored."
+        "hint": "Base folder for icon indexes. Each CLIP model uses its own subfolder (patch32, patch16)."
       },
       "clip-model-id": {
         "name": "CLIP Model",
-        "hint": "Hugging Face model id used for embeddings (must match the built index)."
+        "hint": "Hugging Face model used for embeddings. Switching models loads the index from that model's subfolder."
       },
       "clip-execution-mode": {
         "name": "CLIP Execution",
@@ -50,7 +50,7 @@
       },
       "install-bundled-index": {
         "name": "Install Bundled Index",
-        "hint": "When no world index exists, copy default/icon-index.json from the module into the index directory."
+        "hint": "When no index exists for the selected model, copy default/<model>/icon-index.json from the module."
       }
     },
     "search": {
@@ -62,7 +62,7 @@
       "loading-index": "Loading icon index…",
       "searching": "Searching…",
       "no-results": "No matching icons.",
-      "status": "Index: {count} icons · Model: {model}",
+      "status": "Index: {count} icons · {path}",
       "execution-host": "CLIP: host (GM)",
       "execution-client": "CLIP: this browser",
       "shift-hint": "Shift+click icon for file picker"
@@ -82,7 +82,7 @@
       "nothing-new": "No new icons to embed.",
       "uploading": "Uploading index…",
       "done": "Index built with {count} icons.",
-      "default-installed": "Installed bundled default icon index ({count} icons).",
+      "default-installed": "Installed bundled default index for {model} ({count} icons).",
       "gm-only": "Only the GM can build the icon index.",
       "model-mismatch": "Index was built with a different model. Rebuild recommended."
     },

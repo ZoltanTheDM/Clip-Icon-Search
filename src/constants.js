@@ -6,7 +6,11 @@ const DEFAULT_INDEX_DIR = "[data] clip-icon-search";
 
 const INDEX_FILENAME = "icon-index.json";
 
-const DEFAULT_INDEX_REL = "default/icon-index.json";
+/** Subfolder under index-directory and default/ for each CLIP model. */
+const MODEL_INDEX_SLUG = {
+  "Xenova/clip-vit-base-patch32": "patch32",
+  "Xenova/clip-vit-base-patch16": "patch16",
+};
 
 const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"];
 
@@ -35,7 +39,7 @@ export default {
   PATH,
   DEFAULT_INDEX_DIR,
   INDEX_FILENAME,
-  DEFAULT_INDEX_REL,
+  MODEL_INDEX_SLUG,
   IMAGE_EXTENSIONS,
   MAX_FILE_BYTES,
   DEFAULT_MODEL_ID,

@@ -1,18 +1,27 @@
 import CONSTANTS from "../constants.js";
 import ClipEngine from "../clip/ClipEngine.js";
 import { ensureDirectoryExists, getFilePicker } from "../libs/DirectoryHelper.js";
+import {
+  getActiveModelId,
+  getBundledIndexUrl,
+  getModelIndexDataDir,
+  getModelIndexRelPath,
+  hasBundledIndexForModel,
+} from "./indexPaths.js";
 import { scanDirectory, scanPublicIcons } from "./FileScanner.js";
 import {
   dotProduct,
   embeddingFromBase64,
   embeddingToBase64,
-  joinDataPath,
   parseDataPath,
   parseExtraFolders,
 } from "../utils.js";
 
 /** @type {object | null} */
 let cachedIndex = null;
+
+/** @type {string | null} */
+let cachedModelId = null;
 
 /** @type {Promise<object | null> | null} */
 let loadPromise = null;
@@ -25,10 +34,11 @@ export function getIndexDirectory() {
 }
 
 /**
+ * @param {string} [modelId]
  * @returns {string}
  */
-export function getIndexFilePath() {
-  return joinDataPath(getIndexDirectory(), CONSTANTS.INDEX_FILENAME);
+export function getIndexFilePath(modelId) {
+  return getModelIndexRelPath(modelId);
 }
 
 /**
@@ -84,8 +94,8 @@ export async function enumerateIconPaths() {
 /**
  * @returns {Promise<boolean>}
  */
-export async function indexExistsOnServer() {
-  const relPath = getIndexFilePath();
+export async function indexExistsOnServer(modelId) {
+  const relPath = getModelIndexRelPath(modelId);
   try {
     const response = await fetch(`/${relPath.replace(/^\//, "")}`, { method: "HEAD" });
     if (response.ok) return true;
@@ -101,22 +111,21 @@ export async function indexExistsOnServer() {
 }
 
 /**
- * @returns {string}
+ * Copy modules/default/<model-slug>/icon-index.json when missing for the active model.
  */
-export function getBundledIndexUrl() {
-  return `/${CONSTANTS.PATH}${CONSTANTS.DEFAULT_INDEX_REL}`.replace(/\/+/g, "/");
-}
-
-/**
- * Copy modules/default/icon-index.json to the world index path when missing.
- */
-export async function ensureDefaultIndex() {
+export async function ensureDefaultIndex(modelId) {
   if (!game.user.isGM) return false;
   if (!game.settings.get(CONSTANTS.MODULE_ID, "install-bundled-index")) return false;
 
-  if (await loadIndex(true)) return false;
+  const activeModel = getActiveModelId(modelId);
+  if (!hasBundledIndexForModel(activeModel)) {
+    console.debug(`${CONSTANTS.MODULE_ID} | No bundled index for model ${activeModel}`);
+    return false;
+  }
 
-  const bundledUrl = getBundledIndexUrl();
+  if (await indexExistsOnServer(activeModel)) return false;
+
+  const bundledUrl = getBundledIndexUrl(activeModel);
   let data;
   try {
     const response = await fetch(bundledUrl);
@@ -137,6 +146,7 @@ export async function ensureDefaultIndex() {
   ui.notifications.info(
     game.i18n.format(`${CONSTANTS.MODULE_ID}.builder.default-installed`, {
       count: data.entries.length,
+      model: activeModel,
     }),
   );
   return true;
@@ -146,11 +156,13 @@ export async function ensureDefaultIndex() {
  * @returns {Promise<object|null>}
  */
 export async function loadIndex(force = false) {
-  if (cachedIndex && !force) return cachedIndex;
-  if (loadPromise && !force) return loadPromise;
+  const modelId = getActiveModelId();
+  if (cachedIndex && cachedModelId === modelId && !force) return cachedIndex;
+  if (loadPromise && cachedModelId === modelId && !force) return loadPromise;
 
+  cachedModelId = modelId;
   loadPromise = (async () => {
-    const relPath = getIndexFilePath();
+    const relPath = getModelIndexRelPath(modelId);
 
     try {
       const response = await fetch(`/${relPath.replace(/^\//, "")}`);
@@ -164,6 +176,7 @@ export async function loadIndex(force = false) {
         builtAt: data.builtAt,
         entryCount: data.entries?.length ?? 0,
         modelId: data.modelId,
+        indexPath: getModelIndexRelPath(modelId),
       });
       return data;
     } catch (err) {
@@ -180,6 +193,7 @@ export async function loadIndex(force = false) {
 
 export function invalidateIndexCache() {
   cachedIndex = null;
+  cachedModelId = null;
   loadPromise = null;
 }
 
@@ -187,9 +201,10 @@ export function invalidateIndexCache() {
  * @param {object} indexData
  */
 export async function saveIndex(indexData) {
+  const modelId = indexData.modelId ?? getActiveModelId();
   const dirSetting = getIndexDirectory();
-  const { source, target } = parseDataPath(dirSetting);
-  const dirPath = target || "clip-icon-search";
+  const { source } = parseDataPath(dirSetting);
+  const dirPath = getModelIndexDataDir(modelId);
   const filename = CONSTANTS.INDEX_FILENAME;
   const body = JSON.stringify(indexData);
   const file = new File([body], filename, { type: "application/json" });
@@ -203,10 +218,11 @@ export async function saveIndex(indexData) {
   await game.settings.set(CONSTANTS.MODULE_ID, "index-meta", {
     builtAt: indexData.builtAt,
     entryCount: indexData.entries.length,
-    modelId: indexData.modelId,
+    modelId,
+    indexPath: getModelIndexRelPath(modelId),
   });
 
-  return joinDataPath(dirSetting, filename);
+  return getModelIndexRelPath(modelId);
 }
 
 /**
@@ -241,9 +257,6 @@ export async function buildIndexFromPaths(paths, options = {}) {
 
   if (mode === "update") {
     const existing = await loadIndex(true);
-    if (existing?.modelId && existing.modelId !== modelId) {
-      ui.notifications.warn(game.i18n.localize(`${CONSTANTS.MODULE_ID}.builder.model-mismatch`));
-    }
     for (const entry of existing?.entries ?? []) {
       entriesMap.set(entry.path, entry);
     }

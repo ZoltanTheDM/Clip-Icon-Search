@@ -1,7 +1,7 @@
 import CONSTANTS from "../constants.js";
 import ClipService from "../clip/ClipService.js";
 import { getExecutionModeLabel, isHostExecutionMode } from "../clip/executionMode.js";
-import { loadIndex, rankIndex } from "../index/IndexManager.js";
+import { getIndexFilePath, loadIndex, rankIndex } from "../index/IndexManager.js";
 import { getSearchLabel, isV13 } from "../utils.js";
 
 const MODULE = CONSTANTS.MODULE_ID;
@@ -111,7 +111,7 @@ function prepareSearchContext(app) {
   const meta = game.settings.get(MODULE, "index-meta");
   const statusText = game.i18n.format(`${MODULE}.search.status`, {
     count: meta.entryCount ?? 0,
-    model: meta.modelId ?? "—",
+    path: meta.indexPath ?? getIndexFilePath(),
   });
 
   const slice = app._ranked.slice(0, app._displayCount);

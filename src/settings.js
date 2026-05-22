@@ -1,4 +1,5 @@
 import CONSTANTS from "./constants.js";
+import { ensureDefaultIndex, invalidateIndexCache } from "./index/IndexManager.js";
 import { getIndexBuilderApplicationClass } from "./ui/IndexBuilderApp.js";
 
 export function registerSettings() {
@@ -48,6 +49,10 @@ export function registerSettings() {
     type: String,
     choices: CONSTANTS.MODEL_CHOICES,
     default: CONSTANTS.DEFAULT_MODEL_ID,
+    onChange: async (value) => {
+      invalidateIndexCache();
+      if (game.user?.isGM) await ensureDefaultIndex(value);
+    },
   });
 
   game.settings.register(CONSTANTS.MODULE_ID, "clip-execution-mode", {
