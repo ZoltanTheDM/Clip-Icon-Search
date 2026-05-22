@@ -107,6 +107,15 @@ jobs:
             const fs = require("fs");
             const path = require("path");
 
+            function normalizePath(filePath) {
+              return filePath.replace(/\\/g, "/").replace(/^\.\//, "");
+            }
+
+            function addFile(set, filePath) {
+              const normalized = normalizePath(filePath);
+              if (fs.existsSync(normalized)) set.add(normalized);
+            }
+
             function walkDir(dir) {
               const files = [];
               if (!fs.existsSync(dir)) return files;
@@ -124,17 +133,18 @@ jobs:
             if (process.env.LANGUAGES) manifest.languages = JSON.parse(process.env.LANGUAGES);
             if (process.env.STYLES) manifest.styles = JSON.parse(process.env.STYLES);
 
-            const includes = new Set([
-              "module.json",
-              ...(manifest.esmodules ?? []),
-              ...(manifest.esmodules?.map((s) => `${s}.map`) ?? []),
-              ...(manifest.styles ?? []),
-              ...(manifest.languages?.map((l) => l.path) ?? []),
-              ...(manifest.includes ?? []),
-              ...walkDir("src"),
-              ...walkDir("templates"),
-              ...walkDir("default"),
-            ]);
+            const includes = new Set();
+            addFile(includes, "module.json");
+            for (const entry of manifest.esmodules ?? []) {
+              addFile(includes, entry);
+              addFile(includes, `${entry}.map`);
+            }
+            for (const entry of manifest.styles ?? []) addFile(includes, entry);
+            for (const entry of manifest.languages ?? []) addFile(includes, entry.path);
+            for (const entry of manifest.includes ?? []) addFile(includes, entry);
+            for (const file of walkDir("src")) addFile(includes, file);
+            for (const file of walkDir("templates")) addFile(includes, file);
+            for (const file of walkDir("default")) addFile(includes, file);
 
             return [...includes].join(" ");
 
