@@ -12,6 +12,7 @@
       "name": "Zoltan The DM"
     }
   ],
+  "license": "MIT",
   "socket": true,
   "esmodules": ["./src/index.js"],
   "styles": ["./css/icon-search.css"],
