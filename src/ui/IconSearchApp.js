@@ -1,5 +1,6 @@
 import CONSTANTS from "../constants.js";
-import ClipEngine from "../clip/ClipEngine.js";
+import ClipService from "../clip/ClipService.js";
+import { getExecutionModeLabel, isHostExecutionMode } from "../clip/executionMode.js";
 import { loadIndex, rankIndex } from "../index/IndexManager.js";
 import { getSearchLabel, isV13 } from "../utils.js";
 
@@ -124,6 +125,7 @@ function prepareSearchContext(app) {
     placeholder: game.i18n.localize(`${MODULE}.search.placeholder`),
     searchLabel: game.i18n.localize(`${MODULE}.search.search-button`),
     statusText,
+    executionMode: getExecutionModeLabel(),
     shiftHint: game.i18n.localize(`${MODULE}.search.shift-hint`),
     loading: app._loading || app._searching,
     loadingText: app._loading
@@ -154,12 +156,14 @@ async function bootstrapSearch(app) {
     ui.notifications.warn(game.i18n.localize(`${MODULE}.builder.model-mismatch`));
   }
 
-  try {
-    await app._engine.preload();
-  } catch (err) {
-    ui.notifications.error(
-      game.i18n.format(`${MODULE}.warnings.model-load-failed`, { error: err.message }),
-    );
+  if (app._engine.usesLocalEngine()) {
+    try {
+      await app._engine.preload();
+    } catch (err) {
+      ui.notifications.error(
+        game.i18n.format(`${MODULE}.warnings.model-load-failed`, { error: err.message }),
+      );
+    }
   }
   app._loading = false;
 }
@@ -201,7 +205,7 @@ class IconSearchAppV2 extends foundry.applications.api.HandlebarsApplicationMixi
     this._loading = true;
     this._searching = false;
     this._index = null;
-    this._engine = new ClipEngine();
+    this._engine = new ClipService();
     this._forceRenderFlag = { force: true };
     this._abortListeners = null;
   }
@@ -268,7 +272,7 @@ class IconSearchAppV1 extends Application {
     this._loading = true;
     this._searching = false;
     this._index = null;
-    this._engine = new ClipEngine();
+    this._engine = new ClipService();
     this._forceRenderFlag = false;
     this._abortListeners = null;
   }

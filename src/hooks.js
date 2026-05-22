@@ -8,7 +8,9 @@ import {
   loadIndex,
   rankIndex,
 } from "./index/IndexManager.js";
-import ClipEngine from "./clip/ClipEngine.js";
+import ClipService from "./clip/ClipService.js";
+import { preloadHostEngine } from "./clip/ClipSocket.js";
+import { isHostExecutionMode } from "./clip/executionMode.js";
 import { getItemFromApp, getSearchLabel } from "./utils.js";
 
 const MODULE = CONSTANTS.MODULE_ID;
@@ -131,7 +133,7 @@ export async function searchIcons(query, options = {}) {
   const limit = options.limit ?? 48;
   const offset = options.offset ?? 0;
 
-  const engine = new ClipEngine();
+  const engine = new ClipService();
   await engine.preload();
   const vec = await engine.embedText(query);
   const ranked = rankIndex(index, vec);
@@ -178,4 +180,5 @@ export function ready() {
   linkItemSheets();
   exposeAPI();
   if (game.user.isGM) void ensureDefaultIndex();
+  if (isHostExecutionMode()) void preloadHostEngine();
 }

@@ -24,6 +24,7 @@ Foundry VTT module for semantic item icon search using CLIP embeddings computed 
 | Index Directory | Where `icon-index.json` is stored |
 | Install Bundled Index | Copy `default/icon-index.json` when no world index exists |
 | CLIP Model | Must match the model used when the index was built |
+| CLIP Execution | **Client**: each browser loads CLIP. **Host (GM)**: only the active GM runs CLIP; players search via socket |
 | Icon Click Behavior | Per-user override for click vs Shift+click |
 
 ## API
@@ -47,8 +48,8 @@ await api.rebuildIndex({ mode: "update" });
 - Foundry v12 or v13
 - GM must build the world index once
 - Users need **Browse File System** permission to resolve icon URLs
-- Internet access on first model load (Hugging Face CDN via jsDelivr)
+- Internet access on first model load for **Client** mode, or on the GM client in **Host** mode
 
 ## Compatibility
 
-CLIP inference runs entirely in the connected browser. The embedding index is stored as `icon-index.json` on the Foundry server.
+CLIP inference runs in the browser. In **Host** mode, only the active GM's browser loads the model; other clients send search requests over Foundry sockets (`socket: true` in manifest). Foundry's Node server does not run CLIP directly.

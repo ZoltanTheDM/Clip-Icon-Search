@@ -12,6 +12,7 @@
       "name": "Clip in Foundry"
     }
   ],
+  "socket": true,
   "esmodules": ["./src/index.js"],
   "styles": ["./css/icon-search.css"],
   "languages": [

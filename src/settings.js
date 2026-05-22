@@ -50,6 +50,19 @@ export function registerSettings() {
     default: CONSTANTS.DEFAULT_MODEL_ID,
   });
 
+  game.settings.register(CONSTANTS.MODULE_ID, "clip-execution-mode", {
+    name: `${CONSTANTS.MODULE_ID}.settings.clip-execution-mode.name`,
+    hint: `${CONSTANTS.MODULE_ID}.settings.clip-execution-mode.hint`,
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      client: `${CONSTANTS.MODULE_ID}.settings.clip-execution-mode.client`,
+      server: `${CONSTANTS.MODULE_ID}.settings.clip-execution-mode.host`,
+    },
+    default: CONSTANTS.EXECUTION_MODE_SERVER,
+  });
+
   game.settings.register(CONSTANTS.MODULE_ID, "results-page-size", {
     name: `${CONSTANTS.MODULE_ID}.settings.results-page-size.name`,
     hint: `${CONSTANTS.MODULE_ID}.settings.results-page-size.hint`,
