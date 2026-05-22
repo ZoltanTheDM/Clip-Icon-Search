@@ -4,10 +4,18 @@ Foundry VTT module for semantic item icon search using CLIP embeddings computed 
 
 ## Installation
 
-1. Copy the `clip-icon-search` folder into your Foundry `Data/modules/` directory.
-2. Enable **CLIP Icon Search** in your world's module settings.
-3. On first load (GM), the bundled default index for the selected CLIP model is copied into your Data folder if that model's index does not exist yet.
-4. Use **Update Index** to add new icons, or **Rebuild Index** to replace the whole index.
+1. In Foundry, open **Setup → Add-on Modules → Install Module**.
+2. Paste this manifest URL:
+
+```
+https://github.com/ZoltanTheDM/Clip-Icon-Search/releases/download/release-latest/module.json
+```
+
+This always points at the [latest release](https://github.com/ZoltanTheDM/Clip-Icon-Search/releases/tag/release-latest). For a specific version, use `release-<version>` instead of `release-latest` in the URL (e.g. `release-0.8.0`).
+
+3. Enable **CLIP Icon Search** in your world's module settings.
+4. On first load (GM), the bundled default index for the selected CLIP model is copied into your Data folder if that model's index does not exist yet.
+5. Use **Update Index** to add new icons, or **Rebuild Index** to replace the whole index.
 
 ## Usage
 
