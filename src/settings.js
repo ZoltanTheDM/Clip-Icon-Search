@@ -1,4 +1,5 @@
 import CONSTANTS from "./constants.js";
+import { preloadHostEngine, resetHostEngine } from "./clip/ClipSocket.js";
 import { ensureDefaultIndex, invalidateIndexCache } from "./index/IndexManager.js";
 import { getIndexBuilderApplicationClass } from "./ui/IndexBuilderApp.js";
 
@@ -55,17 +56,20 @@ export function registerSettings() {
     },
   });
 
-  game.settings.register(CONSTANTS.MODULE_ID, "clip-execution-mode", {
-    name: `${CONSTANTS.MODULE_ID}.settings.clip-execution-mode.name`,
-    hint: `${CONSTANTS.MODULE_ID}.settings.clip-execution-mode.hint`,
+  game.settings.register(CONSTANTS.MODULE_ID, "clip-host-enabled", {
+    name: `${CONSTANTS.MODULE_ID}.settings.clip-host-enabled.name`,
+    hint: `${CONSTANTS.MODULE_ID}.settings.clip-host-enabled.hint`,
     scope: "world",
     config: true,
-    type: String,
-    choices: {
-      client: `${CONSTANTS.MODULE_ID}.settings.clip-execution-mode.client`,
-      server: `${CONSTANTS.MODULE_ID}.settings.clip-execution-mode.host`,
+    type: Boolean,
+    default: true,
+    restricted: true,
+    onChange: () => {
+      resetHostEngine();
+      if (game.user?.isGM && game.settings.get(CONSTANTS.MODULE_ID, "clip-host-enabled")) {
+        void preloadHostEngine();
+      }
     },
-    default: CONSTANTS.EXECUTION_MODE_SERVER,
   });
 
   game.settings.register(CONSTANTS.MODULE_ID, "results-page-size", {
@@ -108,6 +112,13 @@ export function registerSettings() {
     config: true,
     type: Boolean,
     default: true,
+  });
+
+  game.settings.register(CONSTANTS.MODULE_ID, "clip-host-migration-v1", {
+    scope: "world",
+    config: false,
+    type: Boolean,
+    default: false,
   });
 
   game.settings.register(CONSTANTS.MODULE_ID, "index-meta", {

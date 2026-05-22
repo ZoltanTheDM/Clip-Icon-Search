@@ -3,31 +3,15 @@ import CONSTANTS from "../constants.js";
 const MODULE = CONSTANTS.MODULE_ID;
 
 /**
- * @returns {"client"|"server"}
- */
-export function getExecutionMode() {
-  return game.settings.get(MODULE, "clip-execution-mode") ?? "server";
-}
-
-/**
- * CLIP runs on the active GM's browser; players send socket requests.
+ * GM world setting: active GM offers CLIP over sockets. When off, everyone runs locally.
  * @returns {boolean}
  */
-export function isHostExecutionMode() {
-  return getExecutionMode() === "server";
+export function isClipHostingEnabled() {
+  return Boolean(game.settings.get(MODULE, "clip-host-enabled"));
 }
 
 /**
- * @returns {boolean}
- */
-export function isClipHost() {
-  if (!isHostExecutionMode()) return false;
-  if (!game.user.isGM) return false;
-  const active = game.users.activeGM;
-  return !active || active.id === game.user.id;
-}
-
-/**
+ * Active GM client that runs CLIP for others.
  * @returns {User|null}
  */
 export function getClipHostUser() {
@@ -35,10 +19,42 @@ export function getClipHostUser() {
 }
 
 /**
+ * This client is the active GM and should run the host engine when hosting is enabled.
+ * @returns {boolean}
+ */
+export function isClipHost() {
+  if (!game.user.isGM) return false;
+  const active = game.users.activeGM;
+  return !active || active.id === game.user.id;
+}
+
+/**
+ * Prefer socket to active GM (hosting on, GM online, not the host client).
+ * @returns {boolean}
+ */
+export function shouldUseRemoteClip() {
+  if (!isClipHostingEnabled()) return false;
+  if (isClipHost()) return false;
+  return Boolean(getClipHostUser()?.active);
+}
+
+/**
+ * Preload local Transformers.js on open (not when remote-only path is expected).
+ * @returns {boolean}
+ */
+export function shouldPreloadLocalClip() {
+  return !shouldUseRemoteClip();
+}
+
+/**
  * @returns {string}
  */
 export function getExecutionModeLabel() {
-  return isHostExecutionMode()
-    ? game.i18n.localize(`${MODULE}.search.execution-host`)
-    : game.i18n.localize(`${MODULE}.search.execution-client`);
+  if (isClipHostingEnabled() && isClipHost()) {
+    return game.i18n.localize(`${MODULE}.search.execution-hosting`);
+  }
+  if (shouldUseRemoteClip()) {
+    return game.i18n.localize(`${MODULE}.search.execution-remote`);
+  }
+  return game.i18n.localize(`${MODULE}.search.execution-local`);
 }

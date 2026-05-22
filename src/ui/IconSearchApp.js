@@ -1,6 +1,6 @@
 import CONSTANTS from "../constants.js";
 import ClipService from "../clip/ClipService.js";
-import { getExecutionModeLabel, isHostExecutionMode } from "../clip/executionMode.js";
+import { getExecutionModeLabel } from "../clip/executionMode.js";
 import { getIndexFilePath, loadIndex, rankIndex } from "../index/IndexManager.js";
 import { getSearchLabel, isV13 } from "../utils.js";
 
@@ -156,7 +156,7 @@ async function bootstrapSearch(app) {
     ui.notifications.warn(game.i18n.localize(`${MODULE}.builder.model-mismatch`));
   }
 
-  if (app._engine.usesLocalEngine()) {
+  if (app._engine.shouldPreloadLocal()) {
     try {
       await app._engine.preload();
     } catch (err) {

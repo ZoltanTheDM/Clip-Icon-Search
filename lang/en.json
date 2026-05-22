@@ -22,11 +22,9 @@
         "name": "CLIP Model",
         "hint": "Hugging Face model used for embeddings. Switching models loads the index from that model's subfolder."
       },
-      "clip-execution-mode": {
-        "name": "CLIP Execution",
-        "hint": "Client: each user downloads and runs CLIP in their browser. Host (GM): only the active GM runs CLIP; other users search via socket (no model download).",
-        "client": "Each connected user (browser)",
-        "host": "Host (active GM only)"
+      "clip-host-enabled": {
+        "name": "Offer CLIP to Other Users",
+        "hint": "When enabled, the active GM runs CLIP on this computer for other users (no model download for them). If no GM host is available, each user runs CLIP locally instead."
       },
       "results-page-size": {
         "name": "Results Page Size",
@@ -63,8 +61,9 @@
       "searching": "Searching…",
       "no-results": "No matching icons.",
       "status": "Index: {count} icons · {path}",
-      "execution-host": "CLIP: host (GM)",
-      "execution-client": "CLIP: this browser",
+      "execution-hosting": "CLIP: hosting for others (this browser)",
+      "execution-remote": "CLIP: active GM",
+      "execution-local": "CLIP: this browser",
       "shift-hint": "Shift+click icon for file picker"
     },
     "builder": {
@@ -89,7 +88,7 @@
     "warnings": {
       "no-browse": "You need permission to browse files to search icons.",
       "model-load-failed": "Failed to load CLIP model: {error}",
-      "no-clip-host": "No active GM is connected to run CLIP search. Ask your GM to join, or switch CLIP Execution to client mode.",
+      "no-clip-host": "No active GM is connected to run CLIP search.",
       "clip-host-timeout": "Timed out waiting for the GM to run CLIP search."
     }
   }

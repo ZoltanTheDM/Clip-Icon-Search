@@ -1,6 +1,6 @@
 import CONSTANTS from "../constants.js";
 import ClipEngine from "./ClipEngine.js";
-import { getClipHostUser, isClipHost, isHostExecutionMode } from "./executionMode.js";
+import { getClipHostUser, isClipHost, isClipHostingEnabled } from "./executionMode.js";
 
 const MODULE = CONSTANTS.MODULE_ID;
 const SOCKET_EVENT = `module.${MODULE}`;
@@ -31,7 +31,7 @@ function nextRequestId(id) {
  * @param {object} message
  */
 async function handleHostRequest(message) {
-  if (!isHostExecutionMode() || !isClipHost()) return;
+  if (!isClipHostingEnabled() || !isClipHost()) return;
   if (message?.type !== "clipRequest") return;
 
   const { requestId, userId, action, payload } = message;
@@ -104,9 +104,9 @@ export function registerClipSocket() {
 export function requestHostClip(action, payload) {
   const host = getClipHostUser();
   if (!host?.active) {
-    const err = game.i18n.localize(`${MODULE}.warnings.no-clip-host`);
-    ui.notifications.warn(err);
-    return Promise.reject(new Error(err));
+    return Promise.reject(
+      new Error(game.i18n.localize(`${MODULE}.warnings.no-clip-host`)),
+    );
   }
 
   const requestId = nextRequestId("clip");
@@ -130,10 +130,10 @@ export function requestHostClip(action, payload) {
 }
 
 /**
- * Preload CLIP on the host client when in server mode.
+ * Preload CLIP on the active GM when hosting is enabled.
  */
 export async function preloadHostEngine() {
-  if (!isHostExecutionMode() || !isClipHost()) return;
+  if (!isClipHostingEnabled() || !isClipHost()) return;
   await getHostEngine().preload();
 }
 

@@ -30,10 +30,6 @@ const RASTER_SIZE = 224;
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** @type {"client"|"server"} */
-const EXECUTION_MODE_CLIENT = "client";
-const EXECUTION_MODE_SERVER = "server";
-
 export default {
   MODULE_ID,
   PATH,
@@ -47,6 +43,4 @@ export default {
   TRANSFORMERS_CDN,
   RASTER_SIZE,
   SEARCH_DEBOUNCE_MS,
-  EXECUTION_MODE_CLIENT,
-  EXECUTION_MODE_SERVER,
 };

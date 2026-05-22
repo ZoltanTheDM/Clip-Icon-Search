@@ -1,6 +1,6 @@
 import CONSTANTS from "../constants.js";
 import ClipEngine from "./ClipEngine.js";
-import { isClipHost, isHostExecutionMode } from "./executionMode.js";
+import { shouldPreloadLocalClip, shouldUseRemoteClip } from "./executionMode.js";
 import { requestHostClip } from "./ClipSocket.js";
 
 const MODULE = CONSTANTS.MODULE_ID;
@@ -15,12 +15,12 @@ export default class ClipService {
   }
 
   /** @returns {boolean} */
-  usesLocalEngine() {
-    return !isHostExecutionMode() || isClipHost();
+  shouldPreloadLocal() {
+    return shouldPreloadLocalClip();
   }
 
   async preload() {
-    if (this.usesLocalEngine()) {
+    if (this.shouldPreloadLocal()) {
       await this._local.preload();
     }
   }
@@ -30,11 +30,16 @@ export default class ClipService {
    * @returns {Promise<number[]>}
    */
   async embedText(text) {
-    if (this.usesLocalEngine()) {
-      return this._local.embedText(text);
+    if (shouldUseRemoteClip()) {
+      try {
+        const result = await requestHostClip("embedText", { text });
+        return result.vector;
+      } catch (err) {
+        console.warn(`${MODULE} | GM CLIP host unavailable, using local browser`, err);
+      }
     }
-    const result = await requestHostClip("embedText", { text });
-    return result.vector;
+    await this._local.preload();
+    return this._local.embedText(text);
   }
 
   /**
@@ -42,13 +47,18 @@ export default class ClipService {
    * @returns {Promise<number[]>}
    */
   async embedImage(imageInput) {
-    if (this.usesLocalEngine()) {
-      return this._local.embedImage(imageInput);
+    if (shouldUseRemoteClip()) {
+      if (typeof imageInput !== "string") {
+        throw new Error("Remote CLIP image embedding requires a URL/path string.");
+      }
+      try {
+        const result = await requestHostClip("embedImage", { path: imageInput });
+        return result.vector;
+      } catch (err) {
+        console.warn(`${MODULE} | GM CLIP host unavailable, using local browser`, err);
+      }
     }
-    if (typeof imageInput !== "string") {
-      throw new Error("Remote CLIP image embedding requires a URL/path string.");
-    }
-    const result = await requestHostClip("embedImage", { path: imageInput });
-    return result.vector;
+    await this._local.preload();
+    return this._local.embedImage(imageInput);
   }
 }

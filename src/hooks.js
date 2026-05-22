@@ -10,7 +10,7 @@ import {
 } from "./index/IndexManager.js";
 import ClipService from "./clip/ClipService.js";
 import { preloadHostEngine } from "./clip/ClipSocket.js";
-import { isHostExecutionMode } from "./clip/executionMode.js";
+import { isClipHostingEnabled } from "./clip/executionMode.js";
 import { getItemFromApp, getSearchLabel } from "./utils.js";
 
 const MODULE = CONSTANTS.MODULE_ID;
@@ -176,9 +176,24 @@ function exposeAPI() {
   game.modules.get(MODULE).api = api;
 }
 
+async function migrateClipHostSetting() {
+  if (!game.user.isGM) return;
+  if (game.settings.get(MODULE, "clip-host-migration-v1")) return;
+
+  const legacy = game.settings.get(MODULE, "clip-execution-mode");
+  if (legacy === "server") {
+    await game.settings.set(MODULE, "clip-host-enabled", true);
+  }
+  await game.settings.set(MODULE, "clip-host-migration-v1", true);
+}
+
 export function ready() {
   linkItemSheets();
   exposeAPI();
-  if (game.user.isGM) void ensureDefaultIndex();
-  if (isHostExecutionMode()) void preloadHostEngine();
+  if (game.user.isGM) {
+    void ensureDefaultIndex();
+    void migrateClipHostSetting().then(() => {
+      if (isClipHostingEnabled()) void preloadHostEngine();
+    });
+  }
 }
