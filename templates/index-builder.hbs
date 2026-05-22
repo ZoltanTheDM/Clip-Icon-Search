@@ -1,0 +1,22 @@
+<div class="cis-builder-root">
+  {{#unless isGM}}
+    <p>{{gmOnlyText}}</p>
+  {{else}}
+    <p>{{statusText}}</p>
+    <div class="cis-progress">
+      <progress value="{{progress}}" max="100"></progress>
+    </div>
+    <div class="cis-log">{{logText}}</div>
+    <div class="cis-actions">
+      {{#unless running}}
+        <button type="button" data-action="startBuild">
+          <i class="fas fa-play"></i> {{startLabel}}
+        </button>
+      {{else}}
+        <button type="button" data-action="cancelBuild">
+          <i class="fas fa-stop"></i> {{cancelLabel}}
+        </button>
+      {{/unless}}
+    </div>
+  {{/unless}}
+</div>

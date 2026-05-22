@@ -1,0 +1,75 @@
+{
+  "clip-icon-search": {
+    "module-name": "CLIP Icon Search",
+    "settings": {
+      "include-core-icons": {
+        "name": "Include Core Icons",
+        "hint": "Index icons from Foundry's core public/icons directory."
+      },
+      "include-system-icons": {
+        "name": "Include System Icons",
+        "hint": "Index icons from systems/<systemId>/icons/ for active systems."
+      },
+      "extra-icon-folders": {
+        "name": "Extra Icon Folders",
+        "hint": "Comma-separated paths. Core install icons: [public] icons. User Data: [data] systems/dnd5e/icons."
+      },
+      "index-directory": {
+        "name": "Index Directory",
+        "hint": "Folder where icon-index.json is stored."
+      },
+      "clip-model-id": {
+        "name": "CLIP Model",
+        "hint": "Hugging Face model id used for embeddings (must match the built index)."
+      },
+      "results-page-size": {
+        "name": "Results Page Size",
+        "hint": "Number of icons loaded per scroll batch in search."
+      },
+      "disable-icon-click": {
+        "name": "Disable Icon Click Override",
+        "hint": "When enabled, Shift+click opens CLIP search and normal click uses the file picker."
+      },
+      "disable-icon-click-user": {
+        "name": "Icon Click Behavior",
+        "hint": "Override world default for this user."
+      },
+      "index-meta": {
+        "name": "Index Metadata"
+      },
+      "build-index": {
+        "name": "Build Icon Index",
+        "hint": "Scan configured folders and compute CLIP embeddings (GM only).",
+        "label": "Open Index Builder"
+      }
+    },
+    "search": {
+      "title": "CLIP Icon Search",
+      "placeholder": "Search icons…",
+      "search-button": "Search",
+      "no-index": "No icon index found. Ask your GM to build the index in module settings.",
+      "loading-model": "Loading CLIP model…",
+      "loading-index": "Loading icon index…",
+      "searching": "Searching…",
+      "no-results": "No matching icons.",
+      "status": "Index: {count} icons · Model: {model}",
+      "shift-hint": "Shift+click icon for file picker"
+    },
+    "builder": {
+      "title": "Build Icon Index",
+      "start": "Start Build",
+      "cancel": "Cancel",
+      "close": "Close",
+      "scanning": "Scanning files…",
+      "embedding": "Embedding {current} / {total}: {path}",
+      "uploading": "Uploading index…",
+      "done": "Index built with {count} icons.",
+      "gm-only": "Only the GM can build the icon index.",
+      "model-mismatch": "Index was built with a different model. Rebuild recommended."
+    },
+    "warnings": {
+      "no-browse": "You need permission to browse files to search icons.",
+      "model-load-failed": "Failed to load CLIP model: {error}"
+    }
+  }
+}

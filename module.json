@@ -1,0 +1,25 @@
+{
+  "id": "clip-icon-search",
+  "title": "CLIP Icon Search",
+  "description": "Semantic icon search for Foundry items using CLIP embeddings in the browser.",
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "12",
+    "verified": "13"
+  },
+  "authors": [
+    {
+      "name": "Clip in Foundry"
+    }
+  ],
+  "esmodules": ["./src/index.js"],
+  "styles": ["./css/icon-search.css"],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    }
+  ],
+  "url": ""
+}

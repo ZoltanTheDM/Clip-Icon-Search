@@ -1,0 +1,27 @@
+<div class="cis-root">
+  <div class="cis-header">
+    <div class="cis-search-row">
+      <input type="search" name="query" value="{{query}}" placeholder="{{placeholder}}" autocomplete="off" />
+      <button type="button" class="cis-search-btn" data-action="runSearch" title="{{searchLabel}}" aria-label="{{searchLabel}}">
+        <i class="fas fa-search"></i>
+      </button>
+    </div>
+    <p class="cis-status">{{statusText}}</p>
+    <p class="cis-status">{{shiftHint}}</p>
+  </div>
+  <div class="cis-results" data-action="scrollRegion">
+    {{#if loading}}
+      <p class="cis-loading">{{loadingText}}</p>
+    {{else if empty}}
+      <p class="cis-empty">{{emptyText}}</p>
+    {{else}}
+      <div class="cis-grid">
+        {{#each results}}
+          <button type="button" class="cis-tile" data-path="{{this.path}}" data-action="selectIcon" title="{{this.path}}">
+            <img src="{{this.url}}" alt="" loading="lazy" />
+          </button>
+        {{/each}}
+      </div>
+    {{/if}}
+  </div>
+</div>
