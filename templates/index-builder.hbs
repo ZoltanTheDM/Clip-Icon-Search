@@ -9,8 +9,11 @@
     <div class="cis-log">{{logText}}</div>
     <div class="cis-actions">
       {{#unless running}}
-        <button type="button" data-action="startBuild">
-          <i class="fas fa-play"></i> {{startLabel}}
+        <button type="button" data-action="startUpdate" title="{{updateHint}}">
+          <i class="fas fa-plus-circle"></i> {{updateLabel}}
+        </button>
+        <button type="button" data-action="startOverwrite" title="{{overwriteHint}}">
+          <i class="fas fa-sync"></i> {{overwriteLabel}}
         </button>
       {{else}}
         <button type="button" data-action="cancelBuild">

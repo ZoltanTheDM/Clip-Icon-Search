@@ -82,6 +82,67 @@ export async function enumerateIconPaths() {
 }
 
 /**
+ * @returns {Promise<boolean>}
+ */
+export async function indexExistsOnServer() {
+  const relPath = getIndexFilePath();
+  try {
+    const response = await fetch(`/${relPath.replace(/^\//, "")}`, { method: "HEAD" });
+    if (response.ok) return true;
+  } catch {
+    // HEAD may be unsupported; fall through to GET probe.
+  }
+  try {
+    const response = await fetch(`/${relPath.replace(/^\//, "")}`);
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @returns {string}
+ */
+export function getBundledIndexUrl() {
+  return `/${CONSTANTS.PATH}${CONSTANTS.DEFAULT_INDEX_REL}`.replace(/\/+/g, "/");
+}
+
+/**
+ * Copy modules/default/icon-index.json to the world index path when missing.
+ */
+export async function ensureDefaultIndex() {
+  if (!game.user.isGM) return false;
+  if (!game.settings.get(CONSTANTS.MODULE_ID, "install-bundled-index")) return false;
+
+  if (await loadIndex(true)) return false;
+
+  const bundledUrl = getBundledIndexUrl();
+  let data;
+  try {
+    const response = await fetch(bundledUrl);
+    if (!response.ok) {
+      console.warn(`${CONSTANTS.MODULE_ID} | Bundled index not found at ${bundledUrl}`);
+      return false;
+    }
+    data = await response.json();
+  } catch (err) {
+    console.warn(`${CONSTANTS.MODULE_ID} | Failed to load bundled index`, err);
+    return false;
+  }
+
+  if (!data?.entries?.length) return false;
+
+  await saveIndex(data);
+  invalidateIndexCache();
+  ui.notifications.info(
+    game.i18n.format(`${CONSTANTS.MODULE_ID}.builder.default-installed`, {
+      count: data.entries.length,
+    }),
+  );
+  return true;
+}
+
+/**
  * @returns {Promise<object|null>}
  */
 export async function loadIndex(force = false) {
@@ -166,35 +227,61 @@ export function rankIndex(index, queryVec) {
 
 /**
  * @param {string[]} paths
- * @param {{ onProgress?: (current: number, total: number, path: string) => void; signal?: AbortSignal }} options
+ * @param {{
+ *   mode?: "update" | "overwrite";
+ *   onProgress?: (current: number, total: number, path: string) => void;
+ *   onSkipped?: (count: number) => void;
+ *   signal?: AbortSignal;
+ * }} options
  */
 export async function buildIndexFromPaths(paths, options = {}) {
+  const mode = options.mode ?? "overwrite";
   const modelId = game.settings.get(CONSTANTS.MODULE_ID, "clip-model-id");
-  const engine = new ClipEngine(modelId);
-  await engine.preload();
+  const entriesMap = new Map();
 
-  const entries = [];
-  const total = paths.length;
-
-  for (let i = 0; i < paths.length; i++) {
-    if (options.signal?.aborted) throw new DOMException("Aborted", "AbortError");
-
-    const path = paths[i];
-    options.onProgress?.(i + 1, total, path);
-
-    try {
-      const url = path.startsWith("http") ? path : `/${path}`;
-      const vector = await engine.embedImage(url);
-      entries.push({
-        path,
-        embedding: embeddingToBase64(new Float32Array(vector)),
-      });
-    } catch (err) {
-      console.warn(`${CONSTANTS.MODULE_ID} | Skip ${path}:`, err);
+  if (mode === "update") {
+    const existing = await loadIndex(true);
+    if (existing?.modelId && existing.modelId !== modelId) {
+      ui.notifications.warn(game.i18n.localize(`${CONSTANTS.MODULE_ID}.builder.model-mismatch`));
     }
-
-    if (i % 5 === 4) await new Promise((r) => setTimeout(r, 0));
+    for (const entry of existing?.entries ?? []) {
+      entriesMap.set(entry.path, entry);
+    }
   }
+
+  const pathsToEmbed =
+    mode === "update" ? paths.filter((p) => !entriesMap.has(p)) : paths;
+  const skipped = mode === "update" ? paths.length - pathsToEmbed.length : 0;
+
+  options.onSkipped?.(skipped);
+
+  if (pathsToEmbed.length > 0) {
+    const engine = new ClipEngine(modelId);
+    await engine.preload();
+
+    for (let i = 0; i < pathsToEmbed.length; i++) {
+      if (options.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+
+      const path = pathsToEmbed[i];
+      options.onProgress?.(i + 1, pathsToEmbed.length, path);
+
+      try {
+        const url = path.startsWith("http") ? path : `/${path}`;
+        const vector = await engine.embedImage(url);
+        entriesMap.set(path, {
+          path,
+          embedding: embeddingToBase64(new Float32Array(vector)),
+        });
+      } catch (err) {
+        console.warn(`${CONSTANTS.MODULE_ID} | Skip ${path}:`, err);
+        if (mode === "overwrite") entriesMap.delete(path);
+      }
+
+      if (i % 5 === 4) await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+
+  const entries = [...entriesMap.values()].sort((a, b) => a.path.localeCompare(b.path));
 
   const indexData = {
     version: 1,
@@ -216,4 +303,6 @@ export default {
   buildIndexFromPaths,
   invalidateIndexCache,
   getIndexFilePath,
+  ensureDefaultIndex,
+  indexExistsOnServer,
 };

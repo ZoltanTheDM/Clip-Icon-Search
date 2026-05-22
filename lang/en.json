@@ -41,6 +41,10 @@
         "name": "Build Icon Index",
         "hint": "Scan configured folders and compute CLIP embeddings (GM only).",
         "label": "Open Index Builder"
+      },
+      "install-bundled-index": {
+        "name": "Install Bundled Index",
+        "hint": "When no world index exists, copy default/icon-index.json from the module into the index directory."
       }
     },
     "search": {
@@ -58,12 +62,19 @@
     "builder": {
       "title": "Build Icon Index",
       "start": "Start Build",
+      "update": "Update Index",
+      "update-hint": "Add embeddings for new icons only; keep existing entries.",
+      "overwrite": "Rebuild Index",
+      "overwrite-hint": "Replace the entire index and re-embed all icons.",
       "cancel": "Cancel",
       "close": "Close",
       "scanning": "Scanning files…",
       "embedding": "Embedding {current} / {total}: {path}",
+      "skipped": "Skipped {count} icons already in index.",
+      "nothing-new": "No new icons to embed.",
       "uploading": "Uploading index…",
       "done": "Index built with {count} icons.",
+      "default-installed": "Installed bundled default icon index ({count} icons).",
       "gm-only": "Only the GM can build the icon index.",
       "model-mismatch": "Index was built with a different model. Rebuild recommended."
     },

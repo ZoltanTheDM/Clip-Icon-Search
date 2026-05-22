@@ -83,6 +83,15 @@ export function registerSettings() {
     default: "global",
   });
 
+  game.settings.register(CONSTANTS.MODULE_ID, "install-bundled-index", {
+    name: `${CONSTANTS.MODULE_ID}.settings.install-bundled-index.name`,
+    hint: `${CONSTANTS.MODULE_ID}.settings.install-bundled-index.hint`,
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+
   game.settings.register(CONSTANTS.MODULE_ID, "index-meta", {
     scope: "world",
     config: false,

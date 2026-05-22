@@ -6,6 +6,8 @@ const DEFAULT_INDEX_DIR = "[data] clip-icon-search";
 
 const INDEX_FILENAME = "icon-index.json";
 
+const DEFAULT_INDEX_REL = "default/icon-index.json";
+
 const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"];
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -29,6 +31,7 @@ export default {
   PATH,
   DEFAULT_INDEX_DIR,
   INDEX_FILENAME,
+  DEFAULT_INDEX_REL,
   IMAGE_EXTENSIONS,
   MAX_FILE_BYTES,
   DEFAULT_MODEL_ID,

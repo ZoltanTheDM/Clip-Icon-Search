@@ -8,6 +8,13 @@ function localize(key, data) {
   return game.i18n.format(`${MODULE}.${key}`, data);
 }
 
+function filterRasterPaths(paths) {
+  return paths.filter((p) => {
+    const l = p.toLowerCase();
+    return [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"].some((e) => l.endsWith(e));
+  });
+}
+
 export function getIndexBuilderApplicationClass() {
   return isV13() ? IndexBuilderAppV2 : IndexBuilderAppV1;
 }
@@ -23,6 +30,89 @@ export default class IndexBuilderApp {
 
 export { IndexBuilderAppV2, IndexBuilderAppV1 };
 
+/** @param {IndexBuilderAppV2|IndexBuilderAppV1} app */
+function builderContext(app) {
+  return {
+    isGM: game.user.isGM,
+    running: app._running,
+    progress: app._progress,
+    statusText: app._statusText,
+    logText: app._log,
+    gmOnlyText: game.i18n.localize(`${MODULE}.builder.gm-only`),
+    updateLabel: game.i18n.localize(`${MODULE}.builder.update`),
+    updateHint: game.i18n.localize(`${MODULE}.builder.update-hint`),
+    overwriteLabel: game.i18n.localize(`${MODULE}.builder.overwrite`),
+    overwriteHint: game.i18n.localize(`${MODULE}.builder.overwrite-hint`),
+    cancelLabel: game.i18n.localize(`${MODULE}.builder.cancel`),
+  };
+}
+
+/** @param {IndexBuilderAppV2|IndexBuilderAppV1} app */
+/** @param {"update"|"overwrite"} mode */
+async function runBuild(app, mode) {
+  if (!game.user.isGM || app._running) return;
+
+  app._running = true;
+  app._progress = 0;
+  app._statusText = game.i18n.localize(`${MODULE}.builder.scanning`);
+  app._abort = new AbortController();
+
+  const rerender = () =>
+    app instanceof IndexBuilderAppV2 ? app.render({ force: true }) : app.render(false);
+
+  await rerender();
+
+  try {
+    const paths = await enumerateIconPaths();
+    const rasterPaths = filterRasterPaths(paths);
+
+    app._log += `Found ${rasterPaths.length} image files on disk.\n`;
+    if (rasterPaths.length === 0) {
+      app._log +=
+        "No images found. Core icons: [public] icons. System icons: [data] systems/<systemId>/icons.\n";
+    }
+    await rerender();
+
+    let skippedCount = 0;
+    const data = await buildIndexFromPaths(rasterPaths, {
+      mode,
+      signal: app._abort.signal,
+      onSkipped: (count) => {
+        skippedCount = count;
+        if (count > 0) {
+          app._log += localize("builder.skipped", { count }) + "\n";
+        }
+      },
+      onProgress: (current, total, path) => {
+        app._progress = Math.round((current / total) * 100);
+        app._statusText = localize("builder.embedding", { current, total, path });
+        if (current % 10 === 0) void rerender();
+      },
+    });
+
+    if (mode === "update" && skippedCount > 0 && data.entries.length && rasterPaths.length === skippedCount) {
+      app._log += game.i18n.localize(`${MODULE}.builder.nothing-new`) + "\n";
+    }
+
+    app._statusText = localize("builder.done", { count: data.entries.length });
+    app._progress = 100;
+    app._log += `Saved ${data.entries.length} embeddings (${mode}).\n`;
+    ui.notifications.info(app._statusText);
+  } catch (err) {
+    if (err.name === "AbortError") {
+      app._log += "Cancelled.\n";
+    } else {
+      console.error(err);
+      app._log += `Error: ${err.message}\n`;
+      ui.notifications.error(err.message);
+    }
+  } finally {
+    app._running = false;
+    app._abort = null;
+    await rerender();
+  }
+}
+
 class IndexBuilderAppV2 extends foundry.applications.api.HandlebarsApplicationMixin(
   foundry.applications.api.ApplicationV2,
 ) {
@@ -35,7 +125,8 @@ class IndexBuilderAppV2 extends foundry.applications.api.HandlebarsApplicationMi
       icon: "fas fa-database",
     },
     actions: {
-      startBuild: IndexBuilderAppV2.startBuild,
+      startUpdate: IndexBuilderAppV2.startUpdate,
+      startOverwrite: IndexBuilderAppV2.startOverwrite,
       cancelBuild: IndexBuilderAppV2.cancelBuild,
     },
   };
@@ -56,81 +147,23 @@ class IndexBuilderAppV2 extends foundry.applications.api.HandlebarsApplicationMi
   }
 
   async _prepareContext() {
-    return {
-      isGM: game.user.isGM,
-      running: this._running,
-      progress: this._progress,
-      statusText: this._statusText,
-      logText: this._log,
-      gmOnlyText: game.i18n.localize(`${MODULE}.builder.gm-only`),
-      startLabel: game.i18n.localize(`${MODULE}.builder.start`),
-      cancelLabel: game.i18n.localize(`${MODULE}.builder.cancel`),
-    };
+    return builderContext(this);
   }
 
-  async #rerender() {
-    await this.render({ force: true });
-  }
-
-  async startBuildProcess() {
-    if (!game.user.isGM || this._running) return;
-
-    this._running = true;
-    this._progress = 0;
-    this._statusText = game.i18n.localize(`${MODULE}.builder.scanning`);
-    this._abort = new AbortController();
-    await this.#rerender();
-
-    try {
-      const paths = await enumerateIconPaths();
-      const rasterPaths = paths.filter((p) => {
-        const l = p.toLowerCase();
-        return [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"].some((e) => l.endsWith(e));
-      });
-
-      this._log += `Found ${rasterPaths.length} image files to embed.\n`;
-      if (rasterPaths.length === 0) {
-        this._log +=
-          "No images found. Core icons: [public] icons (Program Files/.../public/icons). " +
-          "System icons: [data] systems/<systemId>/icons (AppData/.../Data/). " +
-          "Add extra folders in settings if needed.\n";
-      }
-      await this.#rerender();
-
-      const data = await buildIndexFromPaths(rasterPaths, {
-        signal: this._abort.signal,
-        onProgress: (current, total, path) => {
-          this._progress = Math.round((current / total) * 100);
-          this._statusText = localize("builder.embedding", { current, total, path });
-          if (current % 10 === 0) void this.#rerender();
-        },
-      });
-
-      this._statusText = localize("builder.done", { count: data.entries.length });
-      this._progress = 100;
-      this._log += `Saved ${data.entries.length} embeddings.\n`;
-      ui.notifications.info(this._statusText);
-    } catch (err) {
-      if (err.name === "AbortError") {
-        this._log += "Cancelled.\n";
-      } else {
-        console.error(err);
-        this._log += `Error: ${err.message}\n`;
-        ui.notifications.error(err.message);
-      }
-    } finally {
-      this._running = false;
-      this._abort = null;
-      await this.#rerender();
-    }
+  async startBuildProcess(mode) {
+    await runBuild(this, mode);
   }
 
   async cancelBuildProcess() {
     this._abort?.abort();
   }
 
-  static async startBuild() {
-    await this.startBuildProcess();
+  static async startUpdate() {
+    await this.startBuildProcess("update");
+  }
+
+  static async startOverwrite() {
+    await this.startBuildProcess("overwrite");
   }
 
   static async cancelBuild() {
@@ -160,70 +193,20 @@ class IndexBuilderAppV1 extends FormApplication {
   }
 
   async getData() {
-    return {
-      isGM: game.user.isGM,
-      running: this._running,
-      progress: this._progress,
-      statusText: this._statusText,
-      logText: this._log,
-      gmOnlyText: game.i18n.localize(`${MODULE}.builder.gm-only`),
-      startLabel: game.i18n.localize(`${MODULE}.builder.start`),
-      cancelLabel: game.i18n.localize(`${MODULE}.builder.cancel`),
-    };
+    return builderContext(this);
   }
 
   activateListeners(html) {
     super.activateListeners(html);
-    html.find('[data-action="startBuild"]').on("click", () => this.startBuildProcess());
+    html.find('[data-action="startUpdate"]').on("click", () => this.startBuildProcess("update"));
+    html.find('[data-action="startOverwrite"]').on("click", () =>
+      this.startBuildProcess("overwrite"),
+    );
     html.find('[data-action="cancelBuild"]').on("click", () => this.cancelBuildProcess());
   }
 
-  async startBuildProcess() {
-    if (!game.user.isGM || this._running) return;
-
-    this._running = true;
-    this._progress = 0;
-    this._statusText = game.i18n.localize(`${MODULE}.builder.scanning`);
-    this._abort = new AbortController();
-    await this.render(false);
-
-    try {
-      const paths = await enumerateIconPaths();
-      const rasterPaths = paths.filter((p) => {
-        const l = p.toLowerCase();
-        return [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"].some((e) => l.endsWith(e));
-      });
-
-      this._log += `Found ${rasterPaths.length} image files to embed.\n`;
-      if (rasterPaths.length === 0) {
-        this._log +=
-          "No images found. Core icons: [public] icons (Program Files/.../public/icons). " +
-          "System icons: [data] systems/<systemId>/icons (AppData/.../Data/). " +
-          "Add extra folders in settings if needed.\n";
-      }
-      await this.render(false);
-
-      const data = await buildIndexFromPaths(rasterPaths, {
-        signal: this._abort.signal,
-        onProgress: (current, total, path) => {
-          this._progress = Math.round((current / total) * 100);
-          this._statusText = localize("builder.embedding", { current, total, path });
-          if (current % 10 === 0) this.render(false);
-        },
-      });
-
-      this._statusText = localize("builder.done", { count: data.entries.length });
-      this._progress = 100;
-      ui.notifications.info(this._statusText);
-    } catch (err) {
-      if (err.name !== "AbortError") {
-        ui.notifications.error(err.message);
-      }
-    } finally {
-      this._running = false;
-      this._abort = null;
-      await this.render(false);
-    }
+  async startBuildProcess(mode) {
+    await runBuild(this, mode);
   }
 
   cancelBuildProcess() {

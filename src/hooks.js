@@ -3,6 +3,7 @@ import IconSearchApp from "./ui/IconSearchApp.js";
 import IndexBuilderApp from "./ui/IndexBuilderApp.js";
 import {
   buildIndexFromPaths,
+  ensureDefaultIndex,
   enumerateIconPaths,
   loadIndex,
   rankIndex,
@@ -139,7 +140,7 @@ export async function searchIcons(query, options = {}) {
 }
 
 /**
- * @param {{ force?: boolean }} [options]
+ * @param {{ mode?: "update" | "overwrite" }} [options]
  */
 export async function rebuildIndex(options = {}) {
   if (!game.user.isGM) {
@@ -154,6 +155,7 @@ export async function rebuildIndex(options = {}) {
   });
 
   return buildIndexFromPaths(rasterPaths, {
+    mode: options.mode ?? "overwrite",
     onProgress: (current, total, path) => {
       console.log(`${MODULE} | ${current}/${total} ${path}`);
     },
@@ -175,4 +177,5 @@ function exposeAPI() {
 export function ready() {
   linkItemSheets();
   exposeAPI();
+  if (game.user.isGM) void ensureDefaultIndex();
 }
