@@ -1,0 +1,164 @@
+name: Release Creation
+
+on:
+  push:
+    tags:
+      - "release-*"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Load package ID
+        id: package-id
+        uses: ActionsTools/read-json-action@main
+        with:
+          file_path: "./module.json"
+          prop_path: "id"
+
+      - name: Set up variables
+        id: get_vars
+        run: |
+          TAG=${GITHUB_REF#refs/tags/}
+          VERSION=${TAG#release-}
+          PACKAGE_ID=${{ steps.package-id.outputs.value }}
+          echo "TAG_NAME=$TAG" >> $GITHUB_ENV
+          echo "RELEASE_VERSION=$VERSION" >> $GITHUB_ENV
+          echo "PACKAGE_ID=$PACKAGE_ID" >> $GITHUB_ENV
+          echo "PACKAGE_TYPE=module" >> $GITHUB_ENV
+          echo "ZIP_NAME=$PACKAGE_ID-$TAG.zip" >> $GITHUB_ENV
+          echo "RELEASE_DOWNLOAD_URL=https://github.com/${{ github.repository }}/releases/download/$TAG/$PACKAGE_ID-$TAG.zip" >> $GITHUB_ENV
+          echo "RELEASE_INSTALL_URL=https://github.com/${{ github.repository }}/releases/download/$TAG/module.json" >> $GITHUB_ENV
+          echo "RELEASE_PROJECT_URL=https://github.com/${{ github.repository }}" >> $GITHUB_ENV
+
+      - name: Verify release tag
+        run: |
+          if [[ ! "${{ env.TAG_NAME }}" =~ ^release-.+$ ]]; then
+            echo "Tag must use format release-<version> (e.g. release-0.1.0)."
+            exit 1
+          fi
+          if [[ -z "${{ env.RELEASE_VERSION }}" || "${{ env.RELEASE_VERSION }}" == "${{ env.TAG_NAME }}" ]]; then
+            echo "Could not parse version from tag: ${{ env.TAG_NAME }}"
+            exit 1
+          fi
+
+      - name: Load manifest
+        id: manifest
+        uses: ActionsTools/read-json-action@main
+        with:
+          file_path: "./module.json"
+
+      - name: Update manifest for release
+        run: |
+          jq \
+            --arg version "${{ env.RELEASE_VERSION }}" \
+            --arg download "${{ env.RELEASE_DOWNLOAD_URL }}" \
+            --arg manifest "${{ env.RELEASE_INSTALL_URL }}" \
+            --arg url "${{ env.RELEASE_PROJECT_URL }}" \
+            '.version = $version | .download = $download | .manifest = $manifest | .url = $url' \
+            module.json > module.json.tmp
+          mv module.json.tmp module.json
+
+      - name: Verify manifest
+        run: |
+          VERSION=$(jq -r '.version' module.json)
+          DOWNLOAD=$(jq -r '.download' module.json)
+          MANIFEST=$(jq -r '.manifest' module.json)
+          if [[ "$VERSION" != "${{ env.RELEASE_VERSION }}" ]]; then
+            echo "module.json version is incorrect after update."
+            echo "expected: ${{ env.RELEASE_VERSION }}"
+            echo "actual:   $VERSION"
+            exit 1
+          fi
+          if [[ "$DOWNLOAD" != "${{ env.RELEASE_DOWNLOAD_URL }}" ]]; then
+            echo "module.json download url is incorrect after update."
+            echo "expected: ${{ env.RELEASE_DOWNLOAD_URL }}"
+            echo "actual:   $DOWNLOAD"
+            exit 1
+          fi
+          if [[ "$MANIFEST" != "${{ env.RELEASE_INSTALL_URL }}" ]]; then
+            echo "module.json manifest url is incorrect after update."
+            echo "expected: ${{ env.RELEASE_INSTALL_URL }}"
+            echo "actual:   $MANIFEST"
+            exit 1
+          fi
+
+      - name: Determine archive contents
+        id: archive
+        uses: actions/github-script@v7
+        env:
+          ESMODULES: ${{ steps.manifest.outputs.esmodules }}
+          INCLUDES: ${{ steps.manifest.outputs.includes }}
+          LANGUAGES: ${{ steps.manifest.outputs.languages }}
+          STYLES: ${{ steps.manifest.outputs.styles }}
+        with:
+          result-encoding: string
+          script: |
+            const fs = require("fs");
+            const path = require("path");
+
+            function walkDir(dir) {
+              const files = [];
+              if (!fs.existsSync(dir)) return files;
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const rel = path.join(dir, entry.name).replace(/\\/g, "/");
+                if (entry.isDirectory()) files.push(...walkDir(rel));
+                else files.push(rel);
+              }
+              return files;
+            }
+
+            const manifest = {};
+            if (process.env.ESMODULES) manifest.esmodules = JSON.parse(process.env.ESMODULES);
+            if (process.env.INCLUDES) manifest.includes = JSON.parse(process.env.INCLUDES);
+            if (process.env.LANGUAGES) manifest.languages = JSON.parse(process.env.LANGUAGES);
+            if (process.env.STYLES) manifest.styles = JSON.parse(process.env.STYLES);
+
+            const includes = new Set([
+              "module.json",
+              ...(manifest.esmodules ?? []),
+              ...(manifest.esmodules?.map((s) => `${s}.map`) ?? []),
+              ...(manifest.styles ?? []),
+              ...(manifest.languages?.map((l) => l.path) ?? []),
+              ...(manifest.includes ?? []),
+              ...walkDir("src"),
+              ...walkDir("templates"),
+              ...walkDir("default"),
+            ]);
+
+            return [...includes].join(" ");
+
+      - name: Zip package
+        run: zip ${{ env.ZIP_NAME }} -r ${{ steps.archive.outputs.result }}
+
+      - name: Fetch Release Body
+        id: release
+        uses: cardinalby/git-get-release-action@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          tag: ${{ env.TAG_NAME }}
+          doNotFailIfNotFound: true
+
+      - name: Update Release with Files
+        uses: ncipollo/release-action@v1
+        with:
+          allowUpdates: true
+          name: ${{ env.TAG_NAME }}
+          draft: false
+          prerelease: true
+          omitDraftDuringUpdate: true
+          omitPrereleaseDuringUpdate: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+          artifacts: "./module.json, ./${{ env.ZIP_NAME }}"
+          tag: ${{ env.TAG_NAME }}
+          body: |
+            ${{ steps.release.outputs.body }}
+
+            **Installation:** To manually install this release, use the following manifest URL: ${{ env.RELEASE_INSTALL_URL }}

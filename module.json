@@ -2,14 +2,14 @@
   "id": "clip-icon-search",
   "title": "CLIP Icon Search",
   "description": "Semantic icon search for Foundry items using CLIP embeddings in the browser.",
-  "version": "0.1.0",
+  "version": "dev",
   "compatibility": {
     "minimum": "12",
-    "verified": "13"
+    "verified": "12"
   },
   "authors": [
     {
-      "name": "Clip in Foundry"
+      "name": "Zoltan The DM"
     }
   ],
   "socket": true,
@@ -21,6 +21,12 @@
       "name": "English",
       "path": "lang/en.json"
     }
+  ],
+  "includes": [
+    "templates/icon-search.hbs",
+    "templates/index-builder.hbs",
+    "default/patch32/icon-index.json",
+    "default/patch16/icon-index.json"
   ],
   "url": ""
 }
