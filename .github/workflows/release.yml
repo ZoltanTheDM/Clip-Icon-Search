@@ -36,10 +36,7 @@ jobs:
           echo "RELEASE_DOWNLOAD_URL=https://github.com/${{ github.repository }}/releases/download/$TAG/$PACKAGE_ID-$TAG.zip" >> $GITHUB_ENV
           echo "RELEASE_INSTALL_URL=https://github.com/${{ github.repository }}/releases/download/$TAG/module.json" >> $GITHUB_ENV
           echo "RELEASE_PROJECT_URL=https://github.com/${{ github.repository }}" >> $GITHUB_ENV
-          echo "LATEST_TAG=release-latest" >> $GITHUB_ENV
-          echo "LATEST_ZIP_NAME=$PACKAGE_ID-release-latest.zip" >> $GITHUB_ENV
-          echo "LATEST_DOWNLOAD_URL=https://github.com/${{ github.repository }}/releases/download/release-latest/$PACKAGE_ID-release-latest.zip" >> $GITHUB_ENV
-          echo "LATEST_INSTALL_URL=https://github.com/${{ github.repository }}/releases/download/release-latest/module.json" >> $GITHUB_ENV
+          echo "LATEST_INSTALL_URL=https://github.com/${{ github.repository }}/releases/latest/download/module.json" >> $GITHUB_ENV
 
       - name: Verify release tag
         run: |
@@ -166,45 +163,14 @@ jobs:
           allowUpdates: true
           name: ${{ env.TAG_NAME }}
           draft: false
-          prerelease: true
+          prerelease: false
           omitDraftDuringUpdate: true
-          omitPrereleaseDuringUpdate: true
           token: ${{ secrets.GITHUB_TOKEN }}
           artifacts: "./module.json, ./${{ env.ZIP_NAME }}"
           tag: ${{ env.TAG_NAME }}
           body: |
             ${{ steps.release.outputs.body }}
 
-            **Installation:** To manually install this release, use the following manifest URL: ${{ env.RELEASE_INSTALL_URL }}
+            **Installation (this version):** ${{ env.RELEASE_INSTALL_URL }}
 
-            **Latest manifest URL:** ${{ env.LATEST_INSTALL_URL }}
-
-      - name: Update manifest for latest release
-        run: |
-          jq \
-            --arg download "${{ env.LATEST_DOWNLOAD_URL }}" \
-            --arg manifest "${{ env.LATEST_INSTALL_URL }}" \
-            '.download = $download | .manifest = $manifest' \
-            module.json > module.json.tmp
-          mv module.json.tmp module.json
-
-      - name: Zip latest package
-        run: zip ${{ env.LATEST_ZIP_NAME }} -r ${{ steps.archive.outputs.result }}
-
-      - name: Update Latest Release
-        uses: ncipollo/release-action@v1
-        with:
-          allowUpdates: true
-          name: Latest
-          draft: false
-          prerelease: false
-          omitDraftDuringUpdate: true
-          token: ${{ secrets.GITHUB_TOKEN }}
-          artifacts: "./module.json, ./${{ env.LATEST_ZIP_NAME }}"
-          tag: ${{ env.LATEST_TAG }}
-          body: |
-            Latest release (${{ env.RELEASE_VERSION }}).
-
-            **Installation:** Paste this manifest URL in Foundry's **Install Module** dialog:
-
-            ${{ env.LATEST_INSTALL_URL }}
+            **Installation (latest):** ${{ env.LATEST_INSTALL_URL }}
